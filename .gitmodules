@@ -1,0 +1,9 @@
+[submodule "qmk_firmware"]
+	path = qmk_firmware
+	url = https://github.com/qmk/qmk_firmware
+[submodule "zmk-locales"]
+	path = zmk-locales
+	url = https://github.com/joelspadin/zmk-locales
+[submodule "zmk-locale-generator"]
+	path = zmk-locale-generator
+	url = https://github.com/joelspadin/zmk-locale-generator
