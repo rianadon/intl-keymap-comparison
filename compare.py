@@ -6,13 +6,15 @@ from rich.table import Table
 from iso639 import Lang
 import re
 import argparse
+import json
 
 from parse_qmk import parse_qmk, generate_layout_pattern
 from parse_zmk import parse_zmk
 
 parser = argparse.ArgumentParser(description='Compares Layouts')
-parser.add_argument('-l', '--layout', action='store_true', help='Show Layouts')
+parser.add_argument('-l', '--layout', type=str, choices=['iso', 'ergo'], help='Show Layouts')
 parser.add_argument('-m', '--markdown', action='store_true', help='Render table in markdown')
+parser.add_argument('-j', '--json', action='store_true', help='Render table in json')
 args = parser.parse_args()
 
 qmk_results = parse_qmk()
@@ -20,14 +22,22 @@ zmk_results = parse_zmk()
 layouts = {}
 subgroups = []
 
-LAYOUT = """
+LAYOUT_ERGO = """
 ` 1 2 3 4 5    6 7 8 9 0 -
   q w e r t    y u i o p [
   a s d f g    h j k l ; '
   z x c v b    n m , . /
     @ \\            ] =
 """.strip() # The @ is non-us backslash
-LAYOUT_PATTERN = generate_layout_pattern(LAYOUT)
+LAYOUT_ERGO_PATTERN = generate_layout_pattern(LAYOUT_ERGO)
+
+LAYOUT_ISO = """
+` 1 2 3 4 5 6 7 8 9 0 - =
+q w e r t y u i o p [ ]
+a s d f g h j k l ; ' \\
+@ z x c v b n m , . /
+""".strip() # The @ is non-us backslash
+LAYOUT_ISO_PATTERN = generate_layout_pattern(LAYOUT_ISO)
 
 HARDCODED_LANGUAGES = {
     'dvorak': 'English (Dvorak)',
@@ -98,12 +108,16 @@ if args.layout:
     table.add_column('Layout')
 subgroups.sort(key=lambda s: '@' + ', '.join(s[0]) if 'English' in s[0] else ', '.join(s[0]))
 
+rows = []
 for s in subgroups:
     lang = ', '.join(s[0])
     if 'English (International)' in lang:
         lang = 'English (QWERTY)\n\nalso: ' + lang
     if args.layout:
-        layout = LAYOUT_PATTERN[:]
+        if args.layout == 'iso':
+            layout = LAYOUT_ISO_PATTERN[:]
+        elif args.layout == 'ergo':
+            layout = LAYOUT_ERGO_PATTERN[:]
         for c, qmk in qmk_results[s[1][0]].items():
             if qmk == 'KC_NONUS_HASH':
                 qmk = 'KC_BACKSLASH'
@@ -111,9 +125,23 @@ for s in subgroups:
                 layout[layout.index(qmk)] = c
         if 'KC_NONUS_BACKSLASH' in layout:
             layout[layout.index('KC_NONUS_BACKSLASH')] = ' ' # Hack. See the other comment.
+        rows.append({ 'languages': s[0], 'qmk': s[1], 'zmk': s[2], 'layout': ''.join(layout) })
         table.add_row(lang, ', '.join(s[1]), ', '.join(s[2]), ''.join(layout))
     else:
+        rows.append({ 'languages': s[0], 'qmk': s[1], 'zmk': s[2] })
         table.add_row(lang, ', '.join(s[1]), ', '.join(s[2]))
 
-console = Console()
-console.print(table)
+if args.json:
+    print('[')
+    for row in rows:
+        print('  {')
+        for k, v in row.items():
+            if k == 'layout':
+                print('    layout: `\n' + v.replace('\\', '\\\\').replace('`', '\\`') + '\n`,')
+            else:
+                print(f'    {k}: {json.dumps(v)},')
+        print('  },')
+    print(']')
+else:
+    console = Console()
+    console.print(table)
